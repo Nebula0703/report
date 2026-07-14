@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>商务圆桌 · 座位图</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #eef2f7;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 30px 20px;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+
+        .seat-card {
+            max-width: 1100px;
+            width: 100%;
+            background: white;
+            border-radius: 24px;
+            box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.12), 0 8px 24px -6px rgba(0, 0, 0, 0.03);
+            padding: 30px 36px 38px;
+            transition: box-shadow 0.2s;
+        }
+
+        /* 打印/PDF样式：A4纯净，仅保留标题框和座位图 */
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+                margin: 0;
+                display: block;
+            }
+            .seat-card {
+                max-width: 100%;
+                border-radius: 0;
+                box-shadow: none;
+                padding: 0.4in 0.3in;
+                margin: 0 auto;
+                width: 100%;
+                min-height: 100vh;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .control-bar, .guest-input-area, .btn-apply, .header .sub, .action-hint, .pdf-export-btn {
+                display: none !important;
+            }
+            .header {
+                border-bottom: 1px solid #ccc !important;
+                margin-bottom: 12px !important;
+                padding-bottom: 8px !important;
+            }
+            /* 标题区域：无图标，为空的可编辑文本框 */
+            .header h1 {
+                font-size: 22px !important;
+                font-family: 'SimSun', 'Times New Roman', serif !important;
+                color: #0b1a33 !important;
+                min-height: 1.5em;
+                /* 保留为可编辑区域 */
+                user-select: text !important;
+                -webkit-user-select: text !important;
+            }
+            /* 移除图标 */
+            .header h1 .icon {
+                display: none !important;
+            }
+            .info-badges {
+                display: none !important;
+            }
+            .table-svg {
+                box-shadow: none !important;
+            }
+            .seat-circle {
+                stroke-width: 2px !important;
+            }
+            .seat-circle.host {
+                fill: #d6e2ff !important;
+                stroke: #1a4cbf !important;
+                stroke-width: 2.8px !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .seat-circle.guest {
+                fill: #f0f7e8 !important;
+                stroke: #2f6b2f !important;
+                stroke-width: 2.2px !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            /* 完全隐藏底部图例区域 */
+            .footer-note {
+                display: none !important;
+            }
+            /* 确保所有文本在PDF中可选择和编辑 — 使用标准字体 */
+            .seat-text, .header h1, .host-badge-text {
+                user-select: text !important;
+                -webkit-user-select: text !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            svg text {
+                user-select: text !important;
+                -webkit-user-select: text !important;
+                cursor: text !important;
+                font-family: 'SimSun', 'Times New Roman', serif !important;
+            }
+        }
+
+        .control-bar {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+            background: #f8faff;
+            padding: 6px 16px 6px 20px;
+            border-radius: 40px;
+            border: 1px solid #dbe1ec;
+        }
+        .control-bar label {
+            font-size: 14px;
+            font-weight: 500;
+            color: #1f3a5f;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .control-bar select {
+            font-family: 'Inter', sans-serif;
+            font-size: 15px;
+            font-weight: 500;
+            padding: 5px 12px;
+            border-radius: 30px;
+            border: 1px solid #cbd5e1;
+            background: white;
+            color: #0b1a33;
+            outline: none;
+            cursor: pointer;
+        }
+        .control-bar select:focus {
+            border-color: #2a6bff;
+            box-shadow: 0 0 0 3px rgba(42, 107, 255, 0.12);
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 18px;
+            border-bottom: 2px solid #e9edf4;
+            padding-bottom: 12px;
+        }
+        .title-group h1 {
+            font-size: 24px;
+            font-weight: 600;
+            letter-spacing: -0.2px;
+            color: #0b1a33;
+            font-family: 'SimSun', 'Times New Roman', serif;
+            /* 图标在屏幕显示，打印隐藏 */
+        }
+        .title-group h1 .icon {
+            display: inline;
+        }
+        .title-group .sub {
+            font-size: 14px;
+            color: #5b6f87;
+            font-weight: 400;
+            display: flex;
+            gap: 16px;
+            margin-top: 2px;
+        }
+
+        .guest-input-area {
+            background: #f9fcff;
+            border-radius: 18px;
+            padding: 16px 22px;
+            margin-bottom: 24px;
+            border: 1px solid #e2e9f2;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px 20px;
+        }
+        .guest-input-area .label {
+            font-size: 14px;
+            font-weight: 600;
+            color: #1a3150;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .guest-input-area .label span {
+            background: #dce5f0;
+            padding: 2px 12px;
+            border-radius: 40px;
+            font-size: 13px;
+            font-weight: 500;
+            color: #1f3a5f;
+        }
+        .guest-input-area textarea {
+            flex: 1;
+            min-width: 200px;
+            font-family: 'Inter', monospace;
+            font-size: 14px;
+            padding: 10px 14px;
+            border: 1px solid #d4deec;
+            border-radius: 14px;
+            resize: vertical;
+            background: white;
+            color: #0b1a33;
+            line-height: 1.6;
+        }
+        .guest-input-area textarea:focus {
+            border-color: #2a6bff;
+            box-shadow: 0 0 0 3px rgba(42, 107, 255, 0.1);
+            outline: none;
+        }
+        .btn-apply {
+            background: #1f3a5f;
+            color: white;
+            border: none;
+            padding: 10px 28px;
+            border-radius: 40px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: 0.15s;
+            font-family: 'Inter', sans-serif;
+            white-space: nowrap;
+        }
+        .btn-apply:hover {
+            background: #143157;
+        }
+
+        .pdf-export-btn {
+            background: #2a6bff;
+            color: white;
+            border: none;
+            padding: 10px 28px;
+            border-radius: 40px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: 0.15s;
+            font-family: 'Inter', sans-serif;
+            white-space: nowrap;
+            margin-left: 8px;
+        }
+        .pdf-export-btn:hover {
+            background: #1a4cbf;
+        }
+
+        .info-badges {
+            display: flex;
+            justify-content: center;
+            width: 100%;
+            max-width: 740px;
+            margin: 0 auto 8px;
+            padding: 0 8px;
+        }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #eef3fc;
+            padding: 5px 18px 5px 14px;
+            border-radius: 60px;
+            border: 1px solid #d0ddea;
+            font-size: 14px;
+            font-weight: 500;
+            color: #1f3a5f;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+        }
+        .badge i { font-style: normal; font-size: 18px; }
+        .badge.stage { background: #e2eaf8; border-color: #b0c6ea; }
+
+        .table-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-top: 2px;
+        }
+        .table-container {
+            position: relative;
+            width: 100%;
+            max-width: 780px;
+            aspect-ratio: 1 / 1;
+            margin: 0 auto;
+        }
+        .table-svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 4px 24px rgba(0, 20, 40, 0.04);
+        }
+
+        .seat-group { cursor: default; }
+        .seat-circle {
+            fill: #ffffff;
+            stroke: #1f3a5f;
+            stroke-width: 2.2;
+        }
+        .seat-circle.host {
+            fill: #d6e2ff;
+            stroke: #1a4cbf;
+            stroke-width: 3;
+            filter: drop-shadow(0 2px 6px rgba(26, 76, 191, 0.12));
+        }
+        .seat-circle.guest {
+            fill: #f0f7e8;
+            stroke: #2f6b2f;
+            stroke-width: 2.2;
+        }
+        .seat-text {
+            font-size: 16px;
+            font-weight: 500;
+            fill: #0b1a33;
+            dominant-baseline: central;
+            text-anchor: middle;
+            font-family: 'SimSun', 'Times New Roman', serif;
+            pointer-events: none;
+        }
+        .host-badge-text {
+            font-size: 13px;
+            font-weight: 700;
+            fill: #1a4cbf;
+            dominant-baseline: central;
+            text-anchor: middle;
+            letter-spacing: 0.3px;
+            font-family: 'SimSun', 'Times New Roman', serif;
+            pointer-events: none;
+        }
+
+        .footer-note {
+            margin-top: 20px;
+            text-align: center;
+            font-size: 13px;
+            color: #4e6985;
+            border-top: 1px solid #e2e9f2;
+            padding-top: 16px;
+            display: flex;
+            justify-content: center;
+            gap: 36px;
+            flex-wrap: wrap;
+            font-family: 'SimSun', 'Times New Roman', serif;
+        }
+        .footer-note .dot {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            border: 1.5px solid #1f3a5f;
+        }
+        .footer-note .dot.host-dot {
+            background: #d6e2ff;
+            border-color: #1a4cbf;
+        }
+        .footer-note .dot.guest-dot {
+            background: #f0f7e8;
+            border-color: #2f6b2f;
+        }
+
+        @media (max-width: 680px) {
+            .seat-card { padding: 16px; }
+            .guest-input-area { flex-direction: column; align-items: stretch; }
+            .guest-input-area textarea { min-width: 100%; }
+            .control-bar { width: 100%; justify-content: center; }
+            .header { flex-direction: column; align-items: flex-start; gap: 8px; }
+            .info-badges { flex-direction: column; align-items: center; gap: 6px; }
+        }
+    </style>
+</head>
+<body>
+<div class="seat-card" id="app">
+    <div class="header">
+        <div class="title-group">
+            <h1><span class="icon">🍽️ </span>商务圆桌 · 座位图</h1>
+            <div class="sub no-print">
+                <span>🧭 主位面朝舞台 (12点钟方向)</span>
+                <span>🔄 主客位交替 · 双色区分</span>
+                <span>👥 12–24 人</span>
+            </div>
+        </div>
+        <div class="control-bar no-print">
+            <label>
+                👥 人数
+                <select id="headCountSelect">
+                    <option value="12">12</option><option value="13">13</option><option value="14">14</option>
+                    <option value="15">15</option><option value="16">16</option><option value="17">17</option>
+                    <option value="18">18</option><option value="19">19</option><option value="20" selected>20</option>
+                    <option value="21">21</option><option value="22">22</option>
+                    <option value="23">23</option><option value="24">24</option>
+                </select>
+            </label>
+            <span class="action-hint" style="background:#eef3fc; padding:3px 14px; border-radius:30px; font-size:13px;">✎ 修改名单自动排</span>
+            <button class="pdf-export-btn" id="pdfExportBtn">📄 导出 PDF</button>
+        </div>
+    </div>
+
+    <div class="guest-input-area no-print">
+        <div class="label">📋 宾客名单 <span>一行一位</span></div>
+        <textarea id="guestNamesInput" rows="2" placeholder="张总&#10;李女士&#10;王总监">张总
+李女士
+王总监
+陈经理
+刘先生
+赵顾问
+周博士
+吴主管
+郑总
+孙助理
+林设计师
+郭律师
+高会计师
+马总监
+朱经理
+秦教授
+尤董事
+许总
+何经理
+宋先生</textarea>
+        <button class="btn-apply" id="applyNamesBtn">⟳ 更新座位</button>
+    </div>
+
+    <!-- 舞台方向标识仅在屏幕显示，打印时隐藏 -->
+    <div class="info-badges no-print">
+        <div class="badge stage">🎤 舞台方向 ↑</div>
+    </div>
+
+    <div class="table-wrapper">
+        <div class="table-container">
+            <svg class="table-svg" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg" id="tableSvg">
+                <circle cx="300" cy="300" r="270" fill="#f6faff" stroke="#d0ddea" stroke-width="1.5" stroke-dasharray="6 6" opacity="0.4"/>
+                <circle cx="300" cy="300" r="250" fill="none" stroke="#c8d6ea" stroke-width="1.2" opacity="0.25"/>
+                <g id="seatsGroup"></g>
+            </svg>
+        </div>
+    </div>
+
+    <!-- 底部图例：屏幕显示，打印时隐藏 -->
+    <div class="footer-note">
+        <span><span class="dot host-dot"></span> 主位 (蓝色)</span>
+        <span><span class="dot guest-dot"></span> 客位 (绿色)</span>
+        <span>🖨️ 打印 / 导出PDF (A4)</span>
+    </div>
+</div>
+
+<script>
+    (function() {
+        const svg = document.getElementById('tableSvg');
+        const seatsGroup = document.getElementById('seatsGroup');
+        const headCountSelect = document.getElementById('headCountSelect');
+        const guestNamesInput = document.getElementById('guestNamesInput');
+        const applyBtn = document.getElementById('applyNamesBtn');
+        const pdfExportBtn = document.getElementById('pdfExportBtn');
+
+        const defaultNames = [
+            "张总","李女士","王总监","陈经理","刘先生",
+            "赵顾问","周博士","吴主管","郑总","孙助理",
+            "林设计师","郭律师","高会计师","马总监","朱经理",
+            "秦教授","尤董事","许总","何经理","宋先生"
+        ];
+
+        function renderSeats(count, namesArray) {
+            let guestNames = [];
+            if (namesArray && namesArray.length) {
+                const filtered = namesArray.map(n => n.trim()).filter(n => n.length > 0);
+                if (filtered.length >= count) guestNames = filtered.slice(0, count);
+                else {
+                    guestNames = [...filtered];
+                    while (guestNames.length < count) guestNames.push(`嘉宾${guestNames.length+1}`);
+                }
+            } else {
+                for (let i=1; i<=count; i++) guestNames.push(`嘉宾${i}`);
+            }
+            if (guestNames.length !== count) {
+                while (guestNames.length < count) guestNames.push(`嘉宾${guestNames.length+1}`);
+                guestNames = guestNames.slice(0, count);
+            }
+
+            seatsGroup.innerHTML = '';
+            const cx = 300, cy = 300, radius = 220;
+            const total = count;
+
+            for (let i = 0; i < total; i++) {
+                const angleDeg = -90 + (i * 360 / total);
+                const angleRad = angleDeg * Math.PI / 180;
+                const x = cx + radius * Math.cos(angleRad);
+                const y = cy + radius * Math.sin(angleRad);
+
+                const isHost = (i % 2 === 0);
+
+                const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                group.setAttribute('class', 'seat-group');
+
+                const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                circle.setAttribute('cx', x);
+                circle.setAttribute('cy', y);
+                circle.setAttribute('r', '34');
+                circle.setAttribute('class', `seat-circle ${isHost ? 'host' : 'guest'}`);
+                group.appendChild(circle);
+
+                const nameText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                nameText.setAttribute('x', x);
+                nameText.setAttribute('y', y + 2);
+                nameText.setAttribute('class', 'seat-text');
+                nameText.setAttribute('font-size', '16');
+                nameText.setAttribute('font-family', 'SimSun, Times New Roman, serif');
+                nameText.textContent = guestNames[i] || `嘉宾${i+1}`;
+                group.appendChild(nameText);
+
+                // 仅索引0的主位显示 "主位★" — 放在圆圈外部上方
+                if (i === 0) {
+                    const hostBadge = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    hostBadge.setAttribute('x', x);
+                    hostBadge.setAttribute('y', y - 42);
+                    hostBadge.setAttribute('class', 'host-badge-text');
+                    hostBadge.setAttribute('font-size', '13');
+                    hostBadge.setAttribute('font-weight', '700');
+                    hostBadge.setAttribute('font-family', 'SimSun, Times New Roman, serif');
+                    hostBadge.textContent = '主位★';
+                    group.appendChild(hostBadge);
+                }
+
+                seatsGroup.appendChild(group);
+            }
+        }
+
+        function parseNamesFromInput() {
+            return guestNamesInput.value.split(/\n/).map(s => s.trim()).filter(s => s.length > 0);
+        }
+
+        function updateSeating() {
+            const count = parseInt(headCountSelect.value, 10);
+            const names = parseNamesFromInput();
+            renderSeats(count, names);
+        }
+
+        function exportPDF() {
+            window.print();
+        }
+
+        function init() {
+            headCountSelect.value = '20';
+            guestNamesInput.value = defaultNames.join('\n');
+            updateSeating();
+        }
+
+        headCountSelect.addEventListener('change', updateSeating);
+        applyBtn.addEventListener('click', (e) => { e.preventDefault(); updateSeating(); });
+        pdfExportBtn.addEventListener('click', exportPDF);
+
+        init();
+        window.__updateSeating = updateSeating;
+    })();
+</script>
+</body>
+</html>
